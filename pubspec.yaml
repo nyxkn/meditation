@@ -53,6 +53,11 @@ dependencies:
     git:
       url: https://github.com/GAM3RG33K/flutter_settings_screens.git
       ref: 18f9377
+  sqflite: ^2.4.1
+  csv: ^6.0.0
+  file_picker: ^9.2.2
+  intl: ^0.20.2
+  flutter_timezone: ^4.1.0
 
 
 dev_dependencies:

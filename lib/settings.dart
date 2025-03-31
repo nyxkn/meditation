@@ -5,10 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:do_not_disturb/do_not_disturb.dart';
 import 'package:flutter_settings_screens/flutter_settings_screens.dart';
 import 'package:get_it/get_it.dart';
+import 'package:meditation/session.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:meditation/audioplayer.dart';
 import 'package:meditation/utils.dart';
+import 'package:meditation/db.dart';
+import 'package:sqflite/sqflite.dart';
+
 
 const Map<String, String> audioFiles = {
   'bell_burma.ogg': 'Burma Bell',
@@ -34,8 +40,32 @@ class SettingsWidget extends StatefulWidget {
 }
 
 class _SettingsWidgetState extends State<SettingsWidget> {
+  Uint8List? exportBytes;
+  Uint8List? exportBytesDb;
+
+  //override initState
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    getExportBytes();
+    getExportBytesDb();
+  }
+
+  getExportBytes() async {
+      exportBytes ??= await DatabaseHelper.instance.exportSessionsToU8intList();
+  }
+
+  getExportBytesDb() async {
+      exportBytesDb ??= await DatabaseHelper.instance.dumpDb();
+  }
+
+
   @override
   Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: getExportBytes(),
+      builder: (context, snapshot) {
     Map<int, String> soundsValues = {};
     for (var i = 0; i < audioFiles.length; i++) {
       soundsValues[i] = audioFiles.values.elementAt(i);
@@ -45,6 +75,8 @@ class _SettingsWidgetState extends State<SettingsWidget> {
 
     final GetIt getIt = GetIt.instance;
     final NAudioPlayer audioPlayer = getIt.get<NAudioPlayer>();
+
+    // exportedSessionBytes
 
     double lastVolumeValue = -1;
     int lastStartSoundValue = -1;
@@ -139,6 +171,94 @@ class _SettingsWidgetState extends State<SettingsWidget> {
                         ))
                   ])
             ]),
+            SettingsGroup(
+              title: 'Data',
+              children: [
+                SimpleSettingsTile(
+                  title: 'Import as csv',
+                  onTap: () => {
+                    // pick a file
+                    FilePicker.platform
+                        .pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: ['csv'],
+                        )
+                        .then((result) {
+                          if (result != null) {
+                            var file = result.files.first;
+                            var path = file.path;
+                            if (path != null) {
+                              log.d("importing sessions from $path");
+                              DatabaseHelper.instance.importSessionsFromCsv(path);
+                            }
+                          }
+                        })
+                        .catchError((err) => log.e(err))
+                  },
+                ),
+              SimpleSettingsTile(
+                title: 'Export as csv',
+                onTap: () => {
+                  // log.d("exporting sessions to bytes"),
+                  // pick a file
+                  FilePicker.platform
+                      .saveFile(
+                        type: FileType.custom,
+                        allowedExtensions: ['csv'],
+                        bytes: exportBytes
+                      )
+                      .then((result) {
+                        if (result != null) {
+                          var path = result;
+                            log.d("exporting sessions to $path");
+                      }
+                })
+                      .catchError((err) => log.e(err))
+                },
+              ),
+              SimpleSettingsTile(
+                title: 'Backup database',
+                onTap: () => {
+                  log.d("dumping database"),
+                  FilePicker.platform
+                      .saveFile(
+                        type: FileType.custom,
+                        allowedExtensions: ['db'],
+                        bytes: exportBytesDb
+                      )
+                      .then((result) {
+                        if (result != null) {
+                          var path = result;
+                            log.d("dumping database complete");
+                      }
+                })
+                      .catchError((err) => log.e(err))
+                }
+              ),
+              SimpleSettingsTile(
+                title: 'Restore database',
+                onTap: () async {
+                  log.d("Ask to choose file");
+                  FilePicker.platform
+                      .pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['db'],
+                      )
+                      .then((result) {
+                        if (result != null) {
+                          var file = result.files.first;
+                          var path = file.path;
+                          if (path != null) {
+                            log.d("Restoring database from $path");
+                            DatabaseHelper.instance.restoreDb(path);
+                          }
+                        }
+                      })
+                      .catchError((err) => log.e(err));
+                },
+              )
+              ],
+            ),
             SettingsGroup(
               title: 'Sounds',
               children: <Widget>[
@@ -252,5 +372,6 @@ class _SettingsWidgetState extends State<SettingsWidget> {
         ),
       ),
     );
-  }
+  });
+}
 }

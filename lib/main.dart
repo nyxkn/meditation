@@ -15,6 +15,8 @@ import 'package:meditation/audioplayer.dart';
 import 'package:meditation/settings.dart';
 import 'package:meditation/timer.dart';
 import 'package:meditation/utils.dart';
+import 'package:meditation/table.dart';
+import 'package:meditation/data.dart';
 
 final EventBus eventBus = EventBus(sync: true);
 
@@ -248,6 +250,17 @@ class Home extends StatelessWidget {
       appBar: AppBar(
         title: Text('Meditation Timer'),
         actions: <Widget>[
+          IconButton(
+            icon: const Icon(
+              Icons.history_outlined,
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const DataWidget()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(
               Icons.settings_outlined,
