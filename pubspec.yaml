@@ -35,7 +35,6 @@ dependencies:
   audioplayers: ^6.0.0
   awesome_notifications: ^0.10.0 # receive_boot_completed, vibrate
   flutter_background: ^1.1.0 # foreground_service, wake_lock
-  do_not_disturb: ^1.0.1
   #  flutter_foreground_task: ^3.5.5
   #  flutter_settings_screens: 0.3.3-null-safety+2
   get_it: ^8.0.0

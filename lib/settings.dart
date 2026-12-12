@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:do_not_disturb/do_not_disturb.dart';
 import 'package:flutter_settings_screens/flutter_settings_screens.dart';
 import 'package:get_it/get_it.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -41,7 +40,7 @@ class _SettingsWidgetState extends State<SettingsWidget> {
       soundsValues[i] = audioFiles.values.elementAt(i);
     }
 
-    final dndPlugin = DoNotDisturbPlugin();
+    final notificationHelper = NotificationHelper();
 
     final GetIt getIt = GetIt.instance;
     final NAudioPlayer audioPlayer = getIt.get<NAudioPlayer>();
@@ -91,9 +90,9 @@ class _SettingsWidgetState extends State<SettingsWidget> {
                 subtitle: "Enable 'Do Not Disturb' mode while meditating",
                 onChange: (value) async {
                   if (value == true) {
-                    bool hasAccess = await dndPlugin.isNotificationPolicyAccessGranted();
+                    bool hasAccess = await notificationHelper.isNotificationPolicyAccessGranted();
                     if (!hasAccess) {
-                      await requestPermissionDND(context, dndPlugin);
+                      await requestPermissionDND(context);
 
                       // we have no choice but to set this to false
                       // and let the user reenable the checkbox when they come back from settings screen
