@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_background/flutter_background.dart';
-import 'package:do_not_disturb/do_not_disturb.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_settings_screens/flutter_settings_screens.dart';
@@ -306,7 +305,7 @@ Future<void> requestUserToEnableChannel(context, channelKey) async {
                 ),
                 child: const Text('OK'),
                 onPressed: () async {
-                  var helper = ChannelHelper();
+                  var helper = NotificationHelper();
                   bool isChannelEnabled = await helper.isNotificationChannelEnabled(channelKey);
                   if (!isChannelEnabled) {
                     helper.openNotificationChannelSettings(channelKey);
@@ -319,9 +318,9 @@ Future<void> requestUserToEnableChannel(context, channelKey) async {
           ));
 }
 
-Future<void> requestPermissionDND(context, DoNotDisturbPlugin dndPlugin,
-    {bool suggestDisable = false}) async {
-  bool hasPermissions = await dndPlugin.isNotificationPolicyAccessGranted();
+Future<void> requestPermissionDND(context, {bool suggestDisable = false}) async {
+  final helper = NotificationHelper();
+  bool hasPermissions = await helper.isNotificationPolicyAccessGranted();
   if (!hasPermissions) {
     await showDialog(
       context: context,
@@ -354,7 +353,7 @@ Future<void> requestPermissionDND(context, DoNotDisturbPlugin dndPlugin,
             child: Text("OK"),
             onPressed: () async {
               Navigator.of(context).pop();
-              await dndPlugin.openNotificationPolicyAccessSettings();
+              await helper.openNotificationPolicyAccessSettings();
             },
           ),
         ],
@@ -363,8 +362,8 @@ Future<void> requestPermissionDND(context, DoNotDisturbPlugin dndPlugin,
   }
 }
 
-class ChannelHelper {
-  static const platform = MethodChannel('com.nyxkn.meditation/channelHelper');
+class NotificationHelper {
+  static const platform = MethodChannel('com.nyxkn.meditation/notificationHelper');
 
   Future<bool> isNotificationChannelEnabled(String channelId) async {
     try {
@@ -372,7 +371,7 @@ class ChannelHelper {
           await platform.invokeMethod('isChannelEnabled', {'channelId': channelId});
       return isEnabled;
     } on PlatformException catch (e) {
-      print("Error checking notification channel status: ${e.message}");
+      log.e("Error checking notification channel status: ${e.message}");
       return false;
     }
   }
@@ -381,7 +380,40 @@ class ChannelHelper {
     try {
       await platform.invokeMethod('openChannelSettings', {'channelId': channelId});
     } on PlatformException catch (e) {
-      print("Failed to open channel settings: ${e.message}");
+      log.e("Failed to open channel settings: ${e.message}");
+    }
+  }
+
+  Future<bool> isNotificationPolicyAccessGranted() async {
+    if (!Platform.isAndroid) return false;
+    return _invokeBool('isNotificationPolicyAccessGranted');
+  }
+
+  Future<void> openNotificationPolicyAccessSettings() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await platform.invokeMethod('openNotificationPolicyAccessSettings');
+    } on PlatformException catch (e) {
+      log.e("Failed to open notification policy access settings: ${e.message}");
+    }
+  }
+
+  Future<bool> enableDnd() async {
+    if (!Platform.isAndroid) return false;
+    return _invokeBool('enableDnd');
+  }
+
+  Future<bool> disableDnd() async {
+    if (!Platform.isAndroid) return false;
+    return _invokeBool('disableDnd');
+  }
+
+  Future<bool> _invokeBool(String method) async {
+    try {
+      return await platform.invokeMethod<bool>(method) ?? false;
+    } on PlatformException catch (e) {
+      log.e("Failed to invoke $method: ${e.message}");
+      return false;
     }
   }
 }

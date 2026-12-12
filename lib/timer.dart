@@ -8,7 +8,6 @@ import 'package:flutter/scheduler.dart' hide Priority;
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_background/flutter_background.dart';
-import 'package:do_not_disturb/do_not_disturb.dart';
 import 'package:flutter_settings_screens/flutter_settings_screens.dart';
 import 'package:get_it/get_it.dart';
 import 'package:meditation/main.dart';
@@ -59,7 +58,8 @@ class TimerWidget extends StatefulWidget {
 class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStateMixin {
   final List<int> intervalNotificationIDs = [];
 
-  final dndPlugin = DoNotDisturbPlugin();
+  final notificationHelper = NotificationHelper();
+  bool dndActivatedByTimer = false;
 
   late Ticker ticker;
 
@@ -106,6 +106,10 @@ class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    if (dndActivatedByTimer && Platform.isAndroid) {
+      dndActivatedByTimer = false;
+      notificationHelper.disableDnd();
+    }
     AwesomeNotifications().cancelAll();
     ticker.dispose();
 
@@ -207,10 +211,10 @@ class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStat
   Future<bool> checkIfPermissionsOkay() async {
     var userAction = false;
 
-    if (Settings.getValue<bool>('dnd') == true) {
-      bool hasAccess = await dndPlugin.isNotificationPolicyAccessGranted();
+    if (Settings.getValue<bool>('dnd') == true && Platform.isAndroid) {
+      bool hasAccess = await notificationHelper.isNotificationPolicyAccessGranted();
       if (!hasAccess) {
-        await requestPermissionDND(context, dndPlugin, suggestDisable: true);
+        await requestPermissionDND(context, suggestDisable: true);
         userAction = true;
 
         // return early to let user disable dnd if needed
@@ -252,7 +256,7 @@ class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStat
       userAction = true;
     }
 
-    var channelHelper = ChannelHelper();
+    var channelHelper = NotificationHelper();
 
     bool isChannelEnabled = await channelHelper.isNotificationChannelEnabled("timer-main");
     log.d("is channel timer-main enabled: $isChannelEnabled");
@@ -350,10 +354,10 @@ class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStat
       log.i('enable background success: $backgroundSuccess');
     }
 
-    if (Settings.getValue<bool>('dnd') == true) {
+    if (Settings.getValue<bool>('dnd') == true && Platform.isAndroid) {
       log.i('enabling dnd');
       // we already checked permissions
-      await dndPlugin.setInterruptionFilter(InterruptionFilter.alarms);
+      dndActivatedByTimer = await notificationHelper.enableDnd();
     }
 
     if (Settings.getValue<bool>('delay-enabled') ?? false) {
@@ -475,11 +479,10 @@ class _TimerWidgetState extends State<TimerWidget> with SingleTickerProviderStat
 
     WakelockPlus.disable();
 
-    if (Settings.getValue<bool>('dnd') == true) {
+    if (dndActivatedByTimer && Platform.isAndroid) {
       log.i('disabling dnd');
-      await dndPlugin.setInterruptionFilter(InterruptionFilter.all);
-      // await FlutterDnd.setInterruptionFilter(
-      //     FlutterDnd.INTERRUPTION_FILTER_ALL);
+      dndActivatedByTimer = false;
+      await notificationHelper.disableDnd();
     }
 
     if (Platform.isAndroid) {
